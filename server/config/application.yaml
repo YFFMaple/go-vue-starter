@@ -1,0 +1,11 @@
+server:
+  address: 127.0.0.1:8080
+  readTimeout: 10s
+  writeTimeout: 20s
+  idleTimeout: 60s
+database:
+  maxOpenConns: 25
+  connectionLifetime: 5m
+  migrations: file://../doc/sql/mysql/migration
+security:
+  secureCookie: true

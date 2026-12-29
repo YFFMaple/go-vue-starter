@@ -1,0 +1,38 @@
+package repository
+
+import (
+	"context"
+	"strings"
+
+	"gorm.io/gorm"
+
+	"starter/common/query"
+	"starter/model"
+)
+
+func (r SystemRepository) List[[.Type]](ctx context.Context, q model.Query) (model.[[.Type]]Page, error) {
+	db := r.DB.WithContext(ctx).Table("biz_[[.Resource]]")
+	db = query.Contains(db, strings.TrimSpace(q.Keyword), "code", "name")
+	return query.Paginate[model.[[.Type]]](db, q, "id,code,name,version", "id DESC")
+}
+
+func (r SystemRepository) Save[[.Type]](ctx context.Context, item *model.[[.Type]]) error {
+	db := r.DB.WithContext(ctx).Table("biz_[[.Resource]]")
+	if item.ID == 0 {
+		item.Version = 1
+		return db.Create(item).Error
+	}
+	result := db.Where("id = ? AND version = ?", item.ID, item.Version).Updates(map[string]any{
+		"code": item.Code, "name": item.Name, "version": gorm.Expr("version + 1"),
+	})
+	if err := versionResult(result); err != nil {
+		return err
+	}
+	item.Version++
+	return nil
+}
+
+func (r SystemRepository) Delete[[.Type]](ctx context.Context, id uint64, version uint32) error {
+	result := r.DB.WithContext(ctx).Table("biz_[[.Resource]]").Where("id = ? AND version = ?", id, version).Delete(&model.[[.Type]]{})
+	return versionResult(result)
+}

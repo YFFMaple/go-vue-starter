@@ -1,0 +1,58 @@
+package controller
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	"starter/model"
+	"starter/service"
+)
+
+func register[[.Type]](api *gin.RouterGroup, handle func(string, endpoint) gin.HandlerFunc) {
+	api.GET("[[.Path]]", handle(model.[[.Type]]List, list[[.Type]]))
+	api.POST("[[.Path]]", handle(model.[[.Type]]Manage, save[[.Type]]))
+	api.PUT("[[.Path]]/:id", handle(model.[[.Type]]Manage, save[[.Type]]))
+	api.DELETE("[[.Path]]/:id", handle(model.[[.Type]]Manage, delete[[.Type]]))
+}
+
+func list[[.Type]](c *gin.Context, s service.SystemService) (any, error) {
+	var q model.Query
+	if err := bindQuery(c, &q); err != nil {
+		return nil, err
+	}
+	return s.List[[.Type]](c.Request.Context(), q)
+}
+
+func save[[.Type]](c *gin.Context, s service.SystemService) (any, error) {
+	var body struct {
+		Code string `json:"code"`
+		Name string `json:"name" binding:"max=64"`
+		Version uint32 `json:"version"`
+	}
+	if err := bindJSON(c, &body); err != nil {
+		return nil, err
+	}
+	body.Name = strings.TrimSpace(body.Name)
+	if !model.ValidSettingCode(body.Code) || body.Name == "" {
+		return nil, inputError("请检查编码格式并填写名称")
+	}
+	id, err := settingID(c, "id", body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return s.Save[[.Type]](c.Request.Context(), model.[[.Type]]{ID: id, Code: body.Code, Name: body.Name, Version: body.Version})
+}
+
+func delete[[.Type]](c *gin.Context, s service.SystemService) (any, error) {
+	version, err := strconv.ParseUint(c.Query("version"), 10, 32)
+	if err != nil {
+		return nil, inputError("版本号必须是正整数")
+	}
+	id, err := settingID(c, "id", uint32(version))
+	if err != nil {
+		return nil, err
+	}
+	return nil, s.Delete[[.Type]](c.Request.Context(), id, uint32(version))
+}

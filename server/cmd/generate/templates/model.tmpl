@@ -1,0 +1,17 @@
+package model
+
+import "starter/common/pagination"
+
+const (
+	[[.Type]]List = "biz:[[.Resource]]:list"
+	[[.Type]]Manage = "biz:[[.Resource]]:manage"
+)
+
+type [[.Type]] struct {
+	ID uint64 `json:"id,string"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+	Version uint32 `json:"version"`
+}
+
+type [[.Type]]Page = pagination.Page[ [[.Type]] ]

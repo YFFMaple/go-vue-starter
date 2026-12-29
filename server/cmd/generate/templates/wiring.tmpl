@@ -1,0 +1,27 @@
+# [[.Title]]接线说明
+
+1. 核对版本 `[[.Migration]]`、表 `biz_[[.Resource]]`、类型 `[[.Type]]`、路径 `[[.Path]]` 和权限未占用。只合并本目录中的 `server`、`web` 和 `doc` 新文件，保留项目 README。
+2. 在 `server/controller/system_controller.go` 的 `Register` 中，紧随 `registerSettings(api, handle)` 添加 `register[[.Type]](api, handle)`。现有路由组提供认证，`handle` 通过 AccessService 校验当前角色并在同一事务写入审计。
+3. 将以下对象加入 `web/src/router/index.ts` 的 `pages`，沿用已导入的图标。
+
+```ts
+{
+  path: '[[.Path]]',
+  title: '[[.Title]]',
+  permission: 'biz:[[.Resource]]:list',
+  icon: ListTree,
+  component: () => import('../views/[[.Type]].vue'),
+},
+```
+
+4. 在 `server/cmd/openapi` 补齐操作和模型，在 server 执行 `go run ./cmd/openapi` 和 `go run ./cmd/openapi -check`。同步 `web/demo.ts` 的权限、菜单和内存接口，再执行项目测试、类型检查与构建。
+5. 确认 `/menus` 页面存在。仅在隔离测试库用项目迁移工具验证 up、down 和再次 up。down 会删除本模块所有记录。默认仅 admin 获得两项不可分配的 ALL 权限，不启用行级范围。
+
+| /api/v1 下的操作 | 权限 | 请求与结果 |
+| --- | --- | --- |
+| GET [[.Path]] | biz:[[.Resource]]:list | pageNum、pageSize、keyword，返回 records、total、pageNum、pageSize |
+| POST [[.Path]] | biz:[[.Resource]]:manage | code、name，返回新记录 |
+| PUT [[.Path]]/:id | biz:[[.Resource]]:manage | code、name、version，返回新版本 |
+| DELETE [[.Path]]/:id?version=1 | biz:[[.Resource]]:manage | 提交当前版本 |
+
+记录 id 为十进制字符串。验收时检查普通成员菜单隐藏、直调 403，只读账号无法写入，重复编码和过期版本返回 409，成功写入各留一条审计，失败无审计，审计失败回滚。

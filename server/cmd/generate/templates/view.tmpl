@@ -1,0 +1,105 @@
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Search } from '@lucide/vue'
+import { feedback, status } from '../api/http'
+import { manage, path, remove, save, type [[.Type]] } from '../api/biz_[[.Resource]]'
+import { useSession } from '../store/session'
+import { useList } from '../common/list/useList'
+import ListTable from '../common/list/ListTable.vue'
+import FormDialog from '../common/dialog/FormDialog.vue'
+import { codeHint, validCode, validText } from './settings'
+
+const session = useSession()
+const canManage = computed(() => session.can(manage))
+const list = useList<[[.Type]]>(path)
+const visible = ref(false)
+const busy = ref(false)
+const error = ref('')
+const target = ref<[[.Type]]>()
+const form = reactive({ code: '', name: '' })
+
+function edit(row?: [[.Type]]) {
+  target.value = row
+  form.code = row?.code ?? ''
+  form.name = row?.name ?? ''
+  error.value = ''
+  visible.value = true
+}
+
+async function submit() {
+  if (busy.value || !canManage.value) return
+  const code = form.code.trim()
+  const name = form.name.trim()
+  error.value = !validCode(code)
+    ? `编码须${codeHint}，最多 64 个字符`
+    : validText(name, 64) ? '' : '请填写名称，最多 64 个字符'
+  if (error.value) return
+  busy.value = true
+  try {
+    await save({ code, name }, target.value)
+    visible.value = false
+    ElMessage.success('已保存')
+    await list.load(target.value ? list.page : 1)
+  } catch (e) {
+    error.value = feedback(e)
+    if (status(e) === 409) await list.refresh()
+  } finally {
+    busy.value = false
+  }
+}
+
+async function confirmDelete(row: [[.Type]]) {
+  try {
+    await ElMessageBox.confirm(`确定删除「${row.name}」？`, '删除[[.Title]]', {
+      type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  if (busy.value || !canManage.value) return
+  busy.value = true
+  try {
+    await remove(row)
+    ElMessage.success('已删除')
+  } catch (e) {
+    ElMessage.error(feedback(e))
+  } finally {
+    await list.refresh()
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="title">
+    <h1>[[.Title]]</h1>
+    <el-button v-if="canManage" type="primary" :icon="Plus" :disabled="busy" @click="edit()">新增</el-button>
+  </div>
+  <section>
+    <form class="toolbar" @submit.prevent="list.filter">
+      <el-input v-model="list.search" :prefix-icon="Search" placeholder="编码或名称"
+        aria-label="搜索编码或名称" maxlength="64" clearable @clear="list.filter" />
+      <el-button native-type="submit" :loading="list.loading">查询</el-button>
+    </form>
+    <ListTable :list="list" empty-text="还没有记录" no-match-text="未找到匹配的记录">
+      <el-table-column prop="code" label="编码" min-width="150" show-overflow-tooltip />
+      <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
+      <el-table-column v-if="canManage" label="操作" width="132">
+        <template #default="{ row }">
+          <el-button link :disabled="busy" @click="edit(row as [[.Type]])">编辑</el-button>
+          <el-button link type="danger" :disabled="busy" @click="confirmDelete(row as [[.Type]])">删除</el-button>
+        </template>
+      </el-table-column>
+    </ListTable>
+  </section>
+  <FormDialog v-model="visible" :title="target ? '编辑[[.Title]]' : '新增[[.Title]]'"
+    :busy="busy" :error="error" :disabled="!canManage" @submit="submit">
+    <el-form-item label="编码" required>
+      <el-input v-model="form.code" maxlength="64" :disabled="busy" />
+    </el-form-item>
+    <el-form-item label="名称" required>
+      <el-input v-model="form.name" maxlength="64" :disabled="busy" />
+    </el-form-item>
+  </FormDialog>
+</template>

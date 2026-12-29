@@ -1,0 +1,4 @@
+DELETE FROM sys_menu WHERE path='[[.Path]]' AND permission='biz:[[.Resource]]:list';
+DELETE FROM sys_role_permission WHERE permission IN ('biz:[[.Resource]]:list','biz:[[.Resource]]:manage');
+DELETE FROM sys_permission WHERE code IN ('biz:[[.Resource]]:list','biz:[[.Resource]]:manage');
+DROP TABLE biz_[[.Resource]];

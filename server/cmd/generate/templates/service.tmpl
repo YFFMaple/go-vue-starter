@@ -1,0 +1,29 @@
+package service
+
+import (
+	"context"
+
+	"starter/model"
+)
+
+func (s SystemService) List[[.Type]](ctx context.Context, q model.Query) (model.[[.Type]]Page, error) {
+	return s.repo.List[[.Type]](ctx, q)
+}
+
+func (s SystemService) Save[[.Type]](ctx context.Context, item model.[[.Type]]) (model.[[.Type]], error) {
+	action := "新增[[.Title]]"
+	if item.ID != 0 {
+		action = "修改[[.Title]]"
+	}
+	if err := s.repo.Save[[.Type]](ctx, &item); err != nil {
+		return item, err
+	}
+	return item, s.audit(ctx, model.[[.Type]]Manage, item.ID, action)
+}
+
+func (s SystemService) Delete[[.Type]](ctx context.Context, id uint64, version uint32) error {
+	if err := s.repo.Delete[[.Type]](ctx, id, version); err != nil {
+		return err
+	}
+	return s.audit(ctx, model.[[.Type]]Manage, id, "删除[[.Title]]")
+}

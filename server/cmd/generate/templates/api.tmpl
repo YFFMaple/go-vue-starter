@@ -1,0 +1,27 @@
+import { useSession } from '../store/session'
+
+export interface [[.Type]] {
+  id: string
+  code: string
+  name: string
+  version: number
+}
+
+export const path = '[[.Path]]'
+export const manage = 'biz:[[.Resource]]:manage'
+
+export function save(fields: Pick<[[.Type]], 'code' | 'name'>, row?: [[.Type]]) {
+  return useSession().request<[[.Type]]>(
+    row
+      ? { url: `${path}/${row.id}`, method: 'PUT', data: { ...fields, version: row.version } }
+      : { url: path, method: 'POST', data: fields },
+  )
+}
+
+export function remove(row: [[.Type]]) {
+  return useSession().request<void>({
+    url: `${path}/${row.id}`,
+    method: 'DELETE',
+    params: { version: row.version },
+  })
+}
